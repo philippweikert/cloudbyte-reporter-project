@@ -2,6 +2,8 @@
 """CloudByte Ops Reporter: summarise CloudByte's activity from the command line."""
 
 import csv
+import re
+LOG_LINE = r"(?P<date>[0-9-]+)T(?P<time>[0-9:]+) (?P<user>[a-z]+) (?P<action>[a-z]+) \"(?P<path>[^\"]*)\" (?P<status>[0-9]+)"
 
 print("Loading the reporter...")
 
@@ -10,9 +12,9 @@ def count_and_rank(log_lines, get_key):
     for log_line in log_lines:
         key = get_key(log_line)
         count_list[key] = count_list.get(key, 0) + 1
-    pairs = [(count, key) for key, count in count_list.items()]
-    pairs.sort(key=by_count_then_name)
-    return pairs
+    pair_list = [(count, key) for key, count in count_list.items()]
+    pair_list.sort(key=by_count_then_name)
+    return pair_list
 
 def total_and_rank(pairs, group_of):
     total_list = {}
@@ -25,48 +27,44 @@ def total_and_rank(pairs, group_of):
 
 def by_count_then_name(pair):
     count, name = pair
-    return (-count, name)
+    return -count, name
 
 def get_user(log_line):
-    return log_line.split()[1]
+    return log_line["user"]
 
 def get_time_stamp(log_line):
-    return log_line.split()[0][11:13]
+    return log_line["time"][:2]
 
 def get_action(log_line):
-    return log_line.split()[2]
+    return log_line["action"]
 
-def count_and_rank(log_lines, get_key):
-    count_list = {}
-    for log_line in log_lines:
-        key = get_key(log_line)
-        count_list[key] = count_list.get(key, 0) + 1
+def get_path(log_line):
+    return log_line["path"]
 
-    pair_list = [(count, key) for key, count in count_list.items()]
-    pair_list.sort(key=by_count_then_name)
-    return pair_list
+def get_status(log_line):
+    return log_line["status"]
 
 def main():
-    with open("users.csv") as usercsv:
-        dept_of = {row["username"]: row["department"] for row in csv.DictReader(usercsv)}
+    with open("users.csv") as userscsv:
+        dept_of = {row["username"]: row["department"] for row in csv.DictReader(userscsv)}
 
     with open("cloudbyte_access.log", "r") as log_file:
-        log_lines = [line for line in log_file ]
+        log_lines = [re.fullmatch(LOG_LINE, log_line.strip()).groupdict() for log_line in log_file]
 
-    first_ts = log_lines[0].split()[0]
-    last_ts = log_lines[-1].split()[0]
-    first = f"{first_ts[:10]} {first_ts[11:]}"
-    last = f"{last_ts[:10]} {last_ts[11:]}"
+    print(log_lines)
+
+
+    time_total = len(log_lines)
+    first = f"{log_lines[0]['date']} {log_lines[0]['time']}"
+    last = f"{log_lines[-1]['date']} {log_lines[-1]['time']}"
 
     print("Cloud Access Report")
-    print(f"{len(log_lines)} events from {first} to {last}")
+    print(f"{time_total} events from {first} to {last}")
     print()
 
+    #Printing Line by Line
     for log_line in log_lines:
-        log_elements = log_line.split()
-        date = log_elements[0][:10]
-        time = log_elements[0][11:]
-        print(f"{date} {time} {log_elements[1]} {log_elements[2]}")
+        print(f"{log_line['date']} {log_line['time']} {log_line['user']} {log_line['action']}")
 
     print()
 
@@ -118,6 +116,32 @@ def main():
     print("Activity per department:")
     for rank, (count, department) in enumerate(dept_pairs, start=1):
         print(f"{rank}. {department}: {count} events")
+
+    print()
+
+    #Most requested path
+    path_pairs = count_and_rank(log_lines, get_path)
+    print("Most requested paths:")
+    for rank, (count, path) in enumerate(path_pairs, start=1):
+        print(f"{rank}. {path}: {count} requests")
+
+    print()
+
+    #Failed requests per department
+    failed_request = [ll for ll in log_lines if get_status(ll) != "200"]
+    failed_request_pairs = count_and_rank(failed_request, get_user)
+    failed_dept_pairs = total_and_rank(failed_request_pairs, dept_of)
+    print("Failed requests per department:")
+    for rank, (count, department) in enumerate(failed_dept_pairs, start=1):
+        print(f"{rank}. {department}: {count} failed requests")
+
+    print()
+
+    #Failed requests by path
+    failed_path_pairs = count_and_rank(failed_request, get_path)
+    print("Failed requests by path:")
+    for rank, (count, path) in enumerate(failed_path_pairs, start=1):
+        print(f"{rank}. {path}: {count} failed requests")
 
 if __name__ == "__main__":
     main()
