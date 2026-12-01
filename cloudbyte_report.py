@@ -20,7 +20,7 @@ def total_and_rank(pairs, group_of):
     total_list = {}
     for count, name in pairs:
         group = group_of[name]
-        total_list[group] = total_list.get(count, 0) + count
+        total_list[group] = total_list.get(group, 0) + count
     ranked = [(total, group) for group, total in total_list.items()]
     ranked.sort(key=by_count_then_name)
     return ranked
@@ -128,7 +128,7 @@ def main():
     print()
 
     #Failed requests per department
-    failed_request = [ll for ll in log_lines if get_status(ll) != "200"]
+    failed_request = [ll for ll in log_lines if get_status(ll) == "404" or get_status(ll) == "500"]
     failed_request_pairs = count_and_rank(failed_request, get_user)
     failed_dept_pairs = total_and_rank(failed_request_pairs, dept_of)
     print("Failed requests per department:")
