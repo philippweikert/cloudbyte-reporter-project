@@ -3,9 +3,24 @@
 
 import csv
 import re
+import argparse
+import logging
+import sys
+
+
 LOG_LINE = r"(?P<date>[0-9-]+)T(?P<time>[0-9:]+) (?P<user>[a-z]+) (?P<action>[a-z]+) \"(?P<path>[^\"]*)\" (?P<status>[0-9]+)"
+log = logging.getLogger("cloudbyte_report")
+parser = argparse.ArgumentParser(description="Loading the users of cloudbyte-server per department")
+parser.add_argument("--userfile", default="users.csv", help="The csv with users per department stored in it")
+parser.add_argument("--logs", default="cloudbyte_access.log", help="The logs of the cloudbyte-server")
+parser.add_argument("--user", help="Enter a username to find out about the latest events")
+parser.add_argument("-v", action="store_true", help="Gives you deeper insides")
+args = parser.parse_args()
+logging.basicConfig(level=logging.INFO if args.v else logging.WARNING, format='%(levelname)s %(message)s')
 
 print("Loading the reporter...")
+
+print()
 
 def count_and_rank(log_lines, get_key):
     count_list = {}
@@ -45,21 +60,36 @@ def get_status(log_line):
     return log_line["status"]
 
 def main():
-    with open("users.csv") as userscsv:
+
+    with open(args.userfile) as userscsv:
         dept_of = {row["username"]: row["department"] for row in csv.DictReader(userscsv)}
 
-    with open("cloudbyte_access.log", "r") as log_file:
-        log_lines = [re.fullmatch(LOG_LINE, log_line.strip()).groupdict() for log_line in log_file]
+    with open(args.logs) as log_file:
+        log_lines = []
+        for log_line in log_file:
+            matched_line = re.match(LOG_LINE, log_line.strip())
+            if matched_line is None:
+                log.warning("skipping malformed line %d in %s", log_line, args.logs)
+                continue
+            log_lines.append(matched_line.groupdict())
 
-    print(log_lines)
+    log.info("loaded %d records from %s", len(log_lines), args.logs)
 
+    if not log_lines:
+        log.error("no valid records in %s; nothing to report", args.logs)
+        sys.exit(1)
 
+    #Giving the first and last access
     time_total = len(log_lines)
     first = f"{log_lines[0]['date']} {log_lines[0]['time']}"
     last = f"{log_lines[-1]['date']} {log_lines[-1]['time']}"
 
     print("Cloud Access Report")
+
+    print()
+
     print(f"{time_total} events from {first} to {last}")
+
     print()
 
     #Printing Line by Line
@@ -102,12 +132,15 @@ def main():
     print()
 
     #Activity for one user
-    person = "alice"
-    persons_login = [persons for persons in log_lines if get_user(persons) == person]
-    persons_login_pairs = count_and_rank(persons_login, get_action)
-    print(f"Activity by {person}:")
-    for rank, (count, action) in enumerate(persons_login_pairs, start=1):
-        print(f"{rank}. {action}: {count} events")
+    person = args.user
+    if person is not None:
+        persons_login = [persons for persons in log_lines if get_user(persons) == person]
+        persons_login_pairs = count_and_rank(persons_login, get_action)
+        print(f"Activity by {person}:")
+        for rank, (count, action) in enumerate(persons_login_pairs, start=1):
+            print(f"{rank}. {action}: {count} events")
+    else:
+        log.info("INFO: no --user given; skipping the per-user report.")
 
     print()
 
