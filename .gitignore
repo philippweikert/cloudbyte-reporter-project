@@ -1,6 +1,6 @@
 .venv/
 __pycache__/
-report.txt
+laptop-report.txt
 
 # Secrets and keys, never commit these
 *.pem
