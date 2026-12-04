@@ -2,6 +2,7 @@
 __pycache__/
 laptop-report.txt
 host-report.txt
+baseline-report.txt
 
 # Secrets and keys, never commit these
 *.pem

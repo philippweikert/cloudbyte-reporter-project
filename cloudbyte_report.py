@@ -10,7 +10,7 @@ import sys
 
 LOG_LINE = r"(?P<date>[0-9-]+)T(?P<time>[0-9:]+) (?P<user>[a-z]+) (?P<action>[a-z]+) \"(?P<path>[^\"]*)\" (?P<status>[0-9]+)"
 log = logging.getLogger("cloudbyte_report")
-parser = argparse.ArgumentParser(description="Loading the users of cloudbyte-server per department")
+parser = argparse.ArgumentParser(description="Summarise a day of CloudByte's access log for the operations team.")
 parser.add_argument("--userfile", default="users.csv", help="The csv with users per department stored in it")
 parser.add_argument("--logs", default="cloudbyte_access.log", help="The logs of the cloudbyte-server")
 parser.add_argument("--user", help="Enter a username to find out about the latest events")
